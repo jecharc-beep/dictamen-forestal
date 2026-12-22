@@ -744,9 +744,9 @@ function generarPDF(returnBlob){
   function filaExtraH(a){
     var nf=(a.fotos||[]).length;
     if(!a.notas&&!nf)return 0;
-    return notasH(a)+(nf?FOTO_H:0);
+    return notasH(a)+(nf&&nf<=2?FOTO_H:0);
   }
-  function filaExtra(a){
+  function filaExtra(a,idx){
     var hT=filaExtraH(a);if(!hT)return;
     var fts=(a.fotos||[]);var hN=notasH(a);
     doc.setFillColor(255,255,255);doc.rect(M,y,cW,hN,'F');
@@ -757,6 +757,27 @@ function generarPDF(returnBlob){
     doc.splitTextToSize(a.notas||'—',cW-4).forEach(function(l,li){doc.text(l,M+2,y+8+li*3.6);});
     y+=hN;
     if(!fts.length)return;
+    if(fts.length>2){
+      // 3-4 fotos: hoja propia con cuadrícula 2x2 (1/4 de hoja cada una)
+      doc.addPage();cabecera();
+      doc.setFillColor.apply(doc,TEAL_L);doc.rect(M,y,cW,7,'F');
+      doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor.apply(doc,TEAL);
+      doc.text('Fotografías — Árbol #'+((idx||0)+1),M+4,y+5);y+=9;
+      var gw=cW/2,gh=(PH-14-y)/2;
+      fts.forEach(function(f,i){
+        var fx=M+(i%2)*gw,fy=y+Math.floor(i/2)*gh;
+        doc.setFillColor(240,246,242);doc.rect(fx,fy,gw,gh,'F');
+        doc.setDrawColor.apply(doc,GC);doc.setLineWidth(0.2);doc.rect(fx,fy,gw,gh,'S');
+        try{
+          var pr=doc.getImageProperties(f);
+          var sc=Math.min((gw-2)/pr.width,(gh-2)/pr.height);
+          var iw=pr.width*sc,ih=pr.height*sc;
+          doc.addImage(f,'JPEG',fx+(gw-iw)/2,fy+(gh-ih)/2,iw,ih,'','FAST');
+        }catch(e){console.warn('Foto árbol:',e.message);}
+      });
+      y+=gh*2;
+      return;
+    }
     var fw=cW/2;var FH=Math.max(60,Math.min(FOTO_H,PH-14-y));
     fts.forEach(function(f,i){
       var fx=M+i*fw;
@@ -1059,7 +1080,7 @@ function generarPDF(returnBlob){
     doc.setFont('helvetica','normal');doc.setFontSize(fsManejo);doc.setTextColor.apply(doc,BLK);
     sFT2.forEach(function(l,li){doc.text(l,M+48,y+4+li*fsManejo*0.65);});
     y+=mh2;
-    filaExtra(a);
+    filaExtra(a,idx);
     gap(2);
   }
 
@@ -1454,9 +1475,9 @@ function nuevoDictamen(){
   toast('✅ Nuevo dictamen iniciado');
 }
 function fotosHTML(a){return (a.fotos||[]).map(function(f,i){return'<div class="foto-item"><img src="'+f+'"><button class="foto-del" onclick="delFoto('+i+')">✕</button></div>';}).join('');}
-function fotosTxt(a){var n=(a.fotos||[]).length;return n?n+' foto'+(n>1?'s':'')+' (máx. 2).':'Sin fotos (máx. 2).';}
+function fotosTxt(a){var n=(a.fotos||[]).length;return n?n+' foto'+(n>1?'s':'')+' (máx. 4).':'Sin fotos (máx. 4).';}
 function agregarFotos(inp){
-  var MAX_FOTOS=2;
+  var MAX_FOTOS=4;
   var a=arboles[arbolActivo];if(!a)return;
   if(!a.fotos)a.fotos=[];
   var archivos=Array.from(inp.files);
